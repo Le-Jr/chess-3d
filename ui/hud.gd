@@ -81,16 +81,16 @@ func refresh(state: GameState) -> void:
 	_turn_chip.add_theme_stylebox_override("panel", chip)
 
 	if state.is_game_over():
-		_turn_label.text = "Game over"
-		_status_label.text = state.status_text()
+		_turn_label.text = Lang.t("Game over")
+		_status_label.text = Lang.status_text(state)
 	else:
-		_turn_label.text = "%s to move" % Piece.color_name(state.side_to_move())
+		_turn_label.text = Lang.t("%s to move") % Lang.color_name(state.side_to_move())
 		if _thinking:
-			_status_label.text = "Computer is thinking..."
+			_status_label.text = Lang.t("Computer is thinking...")
 		elif state.is_check():
-			_status_label.text = "Check!"
+			_status_label.text = Lang.t("Check!")
 		else:
-			_status_label.text = "Move %d" % state.board.fullmove_number
+			_status_label.text = Lang.t("Move %d") % state.board.fullmove_number
 	_status_label.add_theme_color_override("font_color",
 			UiStyle.ACCENT if (state.is_check() or state.is_game_over()) else UiStyle.TEXT_DIM)
 
@@ -154,15 +154,14 @@ func set_camera_pitch(degrees: float) -> void:
 func show_game_over(state: GameState) -> void:
 	match state.status:
 		GameState.Status.CHECKMATE:
-			_game_over_title.text = "Checkmate"
-			_game_over_detail.text = "%s wins" % Piece.color_name(state.winner)
+			_game_over_title.text = Lang.t("Checkmate")
+			_game_over_detail.text = Lang.t("%s wins") % Lang.color_name(state.winner)
 		GameState.Status.STALEMATE:
-			_game_over_title.text = "Stalemate"
-			_game_over_detail.text = "The game is a draw"
+			_game_over_title.text = Lang.t("Stalemate")
+			_game_over_detail.text = Lang.t("The game is a draw")
 		_:
-			_game_over_title.text = "Draw"
-			var reason := state.status_text().trim_prefix("Draw by ")
-			_game_over_detail.text = reason.left(1).to_upper() + reason.substr(1)
+			_game_over_title.text = Lang.t("Draw")
+			_game_over_detail.text = Lang.draw_reason(state)
 	_game_over.visible = true
 	_kill(_dialog_tween)
 	_game_over.modulate.a = 1.0
@@ -281,7 +280,7 @@ func move_list_text() -> String:
 func _move_list_bbcode(state: GameState) -> String:
 	var sans := state.san_history
 	if sans.is_empty():
-		return "[color=#ad9670][i]No moves yet[/i][/color]"
+		return "[color=#ad9670][i]%s[/i][/color]" % Lang.t("No moves yet")
 	# Games started from a FEN with Black to move begin with "1... e5".
 	var first_number := 1
 	var black_starts := false
@@ -359,14 +358,14 @@ func _build_side_panel() -> void:
 	_turn_chip.custom_minimum_size = Vector2(26, 26)
 	_turn_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	turn_row.add_child(_turn_chip)
-	_turn_label = UiStyle.make_title("White to move", 24)
+	_turn_label = UiStyle.make_title(Lang.t("%s to move") % Lang.color_name(Piece.WHITE), 24)
 	turn_row.add_child(_turn_label)
 
 	_status_label = UiStyle.make_label("", 14, UiStyle.TEXT_DIM)
 	box.add_child(_status_label)
 	box.add_child(UiStyle.make_divider())
 
-	box.add_child(UiStyle.make_heading("Chronicle"))
+	box.add_child(UiStyle.make_heading(Lang.t("Chronicle")))
 	_moves = RichTextLabel.new()
 	_moves.add_theme_font_override("normal_font", UiStyle.body_font())
 	_moves.add_theme_font_override("italics_font", UiStyle.body_font())
@@ -383,7 +382,7 @@ func _build_side_panel() -> void:
 	box.add_child(_moves)
 	box.add_child(UiStyle.make_divider())
 
-	box.add_child(UiStyle.make_heading("Fallen"))
+	box.add_child(UiStyle.make_heading(Lang.t("Fallen")))
 	_captured_by_white = _make_captured_label(Color(0.16, 0.16, 0.18), Color(0.8, 0.8, 0.8))
 	_captured_by_black = _make_captured_label(Color(0.96, 0.95, 0.9), Color(0.25, 0.25, 0.27))
 	box.add_child(_captured_by_white)
@@ -391,7 +390,7 @@ func _build_side_panel() -> void:
 	box.add_child(UiStyle.make_divider())
 
 	# Camera angle: from a low, dramatic view to almost straight down.
-	box.add_child(UiStyle.make_heading("Camera angle"))
+	box.add_child(UiStyle.make_heading(Lang.t("Camera angle")))
 	_camera_slider = HSlider.new()
 	_camera_slider.name = "CameraAngle"
 	_camera_slider.min_value = CameraRig.SETTING_MIN_PITCH
@@ -405,7 +404,7 @@ func _build_side_panel() -> void:
 	box.add_child(_camera_slider)
 
 	_auto_rotate = CheckButton.new()
-	_auto_rotate.text = "Rotate board each turn"
+	_auto_rotate.text = Lang.t("Rotate board each turn")
 	_auto_rotate.add_theme_font_size_override("font_size", 14)
 	_auto_rotate.focus_mode = Control.FOCUS_NONE
 	_auto_rotate.toggled.connect(func(on: bool) -> void: auto_rotate_toggled.emit(on))
@@ -416,10 +415,10 @@ func _build_side_panel() -> void:
 	buttons.add_theme_constant_override("h_separation", 8)
 	buttons.add_theme_constant_override("v_separation", 8)
 	box.add_child(buttons)
-	_undo_button = _add_button(buttons, "Undo", func() -> void: undo_requested.emit())
-	_add_button(buttons, "Flip board", func() -> void: flip_requested.emit())
-	_add_button(buttons, "New game", func() -> void: new_game_requested.emit())
-	_menu_button = _add_button(buttons, "Menu", func() -> void: menu_requested.emit())
+	_undo_button = _add_button(buttons, Lang.t("Undo"), func() -> void: undo_requested.emit())
+	_add_button(buttons, Lang.t("Flip board"), func() -> void: flip_requested.emit())
+	_add_button(buttons, Lang.t("New game"), func() -> void: new_game_requested.emit())
+	_menu_button = _add_button(buttons, Lang.t("Menu"), func() -> void: menu_requested.emit())
 	_panel.visible = _panel_visible
 
 
@@ -484,7 +483,7 @@ func _build_promotion_picker() -> void:
 	_promotion = _make_overlay(true)
 	_promotion.name = "PromotionPicker"
 	var box := _make_dialog(_promotion)
-	var title := UiStyle.make_title("Promote pawn to", 26)
+	var title := UiStyle.make_title(Lang.t("Promote pawn to"), 26)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 
@@ -496,12 +495,12 @@ func _build_promotion_picker() -> void:
 		b.add_theme_font_override("font", UiStyle.glyph_font())
 		b.add_theme_constant_override("outline_size", 4)
 		b.custom_minimum_size = Vector2(88, 88)
-		b.tooltip_text = UiStyle.PIECE_NAMES[type]
+		b.tooltip_text = Lang.t(UiStyle.PIECE_NAMES[type])
 		b.pressed.connect(choose_promotion.bind(type))
 		row.add_child(b)
 		_promotion_buttons.append(b)
 
-	var cancel := UiStyle.make_button("Cancel", 14)
+	var cancel := UiStyle.make_button(Lang.t("Cancel"), 14)
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cancel.pressed.connect(choose_promotion.bind(0))
 	box.add_child(cancel)
@@ -524,9 +523,9 @@ func _build_game_over_dialog() -> void:
 	row.add_theme_constant_override("separation", 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(row)
-	_add_button(row, "New game", func() -> void: new_game_requested.emit())
-	_add_button(row, "Undo", func() -> void: undo_requested.emit())
-	_add_button(row, "View board", hide_game_over)
+	_add_button(row, Lang.t("New game"), func() -> void: new_game_requested.emit())
+	_add_button(row, Lang.t("Undo"), func() -> void: undo_requested.emit())
+	_add_button(row, Lang.t("View board"), hide_game_over)
 
 
 # Everything that is drawn over the 3D view but under the panels: the

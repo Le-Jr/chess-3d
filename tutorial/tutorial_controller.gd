@@ -90,7 +90,7 @@ func enter_step(index: int) -> void:
 	if step.has("show_moves"):
 		game.show_moves_of(Board.sq_from_name(step["show_moves"]))
 
-	panel.show_step("Capítulo %d · %s" % [lesson["chapter_index"] + 1, lesson["chapter"]],
+	panel.show_step(Lang.pick("Capítulo %d · %s", "Chapter %d · %s") % [lesson["chapter_index"] + 1, lesson["chapter"]],
 			lesson["title"], step_index, steps().size(), step["text"])
 	match _type():
 		"info":
@@ -146,18 +146,18 @@ func hint() -> void:
 			var m := _move_onto_star()
 			if m != Move.NONE:
 				board.show_hint(PackedInt32Array([Move.from_sq(m), Move.to_sq(m)]))
-				panel.set_feedback("Mova a peça destacada para a estrela.")
+				panel.set_feedback(Lang.pick("Mova a peça destacada para a estrela.", "Move the highlighted piece onto the star."))
 			else:
 				var from := _student_piece_square()
 				board.show_hint(PackedInt32Array([from]))
-				panel.set_feedback("Nenhuma estrela está a um lance de distância: aproxime-se primeiro.")
+				panel.set_feedback(Lang.pick("Nenhuma estrela está a um lance de distância: aproxime-se primeiro.", "No star is one move away: get closer first."))
 		"move":
 			var m := _good_move(_line()[_line_index])
 			if m != Move.NONE:
 				board.show_hint(PackedInt32Array([Move.from_sq(m), Move.to_sq(m)]))
-				panel.set_feedback("Experimente a peça destacada.")
+				panel.set_feedback(Lang.pick("Experimente a peça destacada.", "Try the highlighted piece."))
 		"play":
-			panel.set_feedback("Releia a técnica no passo anterior (botão Voltar).")
+			panel.set_feedback(Lang.pick("Releia a técnica no passo anterior (botão Voltar).", "Read the technique again in the previous step (Back button)."))
 
 
 # ------------------------------------------------------------ game hooks ---
@@ -184,9 +184,9 @@ func consume_click(square: int) -> bool:
 		if _find_index >= step["targets"].size():
 			_complete()
 		else:
-			_prompt_find("Isso! ")
+			_prompt_find(Lang.pick("Isso! ", "Right! "))
 	else:
-		panel.set_feedback("Essa é a casa [b]%s[/b]. Procure: [b]%s[/b]." % [Board.sq_name(square), target["label"]],
+		panel.set_feedback(Lang.pick("Essa é a casa [b]%s[/b]. Procure: [b]%s[/b].", "That is [b]%s[/b]. Look for: [b]%s[/b].") % [Board.sq_name(square), target["label"]],
 				TutorialPanel.Feedback.ERROR)
 	return true
 
@@ -195,18 +195,18 @@ func consume_click(square: int) -> bool:
 ## (with feedback in the panel).
 func allow_move(m: int) -> bool:
 	if failed:
-		panel.set_feedback("Clique em [b]Recomeçar[/b] para tentar de novo.", TutorialPanel.Feedback.ERROR)
+		panel.set_feedback(Lang.pick("Clique em [b]Recomeçar[/b] para tentar de novo.", "Click [b]Restart[/b] to try again."), TutorialPanel.Feedback.ERROR)
 		return false
 	if completed or _type() in ["info", "demo", "find"]:
 		if _type() != "find":
-			panel.set_feedback("Clique em [b]Avançar[/b] para continuar.")
+			panel.set_feedback(Lang.pick("Clique em [b]Avançar[/b] para continuar.", "Click [b]Next[/b] to continue."))
 		return false
 	match _type():
 		"collect":
 			var only: String = step.get("only", "")
 			var type := Piece.type_of(game.state.board.piece_at(Move.from_sq(m)))
 			if only != "" and not only.contains(PIECE_LETTERS[type - 1]):
-				panel.set_feedback("Neste exercício, mova apenas: [b]%s[/b]." % _piece_names(only),
+				panel.set_feedback(Lang.pick("Neste exercício, mova apenas: [b]%s[/b].", "In this exercise, move only: [b]%s[/b].") % _piece_names(only),
 						TutorialPanel.Feedback.ERROR)
 				return false
 		"move":
@@ -214,7 +214,7 @@ func allow_move(m: int) -> bool:
 			if not _satisfies(m, element):
 				var uci := Move.to_uci(m)
 				var wrong: Dictionary = element.get("wrong", {})
-				var text: String = wrong.get(uci, wrong.get(uci.left(4), "Não é esse lance. Tente de novo — ou peça uma [b]Dica[/b]."))
+				var text: String = wrong.get(uci, wrong.get(uci.left(4), Lang.pick("Não é esse lance. Tente de novo — ou peça uma [b]Dica[/b].", "That's not the move. Try again — or ask for a [b]Hint[/b].")))
 				panel.set_feedback(text, TutorialPanel.Feedback.ERROR)
 				game.sfx.play(Sfx.Sound.GAME_OVER)
 				return false
@@ -234,11 +234,11 @@ func on_move_finished(m: int) -> void:
 			if _targets.is_empty():
 				_complete()
 				return
-			panel.set_feedback("Falta%s %d." % ["" if _targets.size() == 1 else "m", _targets.size()])
+			panel.set_feedback((Lang.pick("Falta %d.", "%d left.") if _targets.size() == 1 else Lang.pick("Faltam %d.", "%d left.")) % _targets.size())
 			# Practice: the student keeps the move.
 			game.hand_turn_to(_student)
 			if game.state.legal_moves().is_empty():
-				panel.set_feedback("Sem lances possíveis! Clique em [b]Recomeçar[/b].", TutorialPanel.Feedback.ERROR)
+				panel.set_feedback(Lang.pick("Sem lances possíveis! Clique em [b]Recomeçar[/b].", "No moves left! Click [b]Restart[/b]."), TutorialPanel.Feedback.ERROR)
 				failed = true
 		"move":
 			if mover != _student:
@@ -275,7 +275,7 @@ func _position_source(index: int) -> Dictionary:
 
 
 func _after_pre() -> void:
-	panel.set_feedback("Sua vez!")
+	panel.set_feedback(Lang.pick("Sua vez!", "Your move!"))
 	_refresh_buttons()
 
 
@@ -284,7 +284,7 @@ func _advance_line() -> void:
 		_complete()
 		return
 	var element: Dictionary = _line()[_line_index]
-	panel.set_feedback(element.get("prompt", "Boa! Continue."), TutorialPanel.Feedback.SUCCESS)
+	panel.set_feedback(element.get("prompt", Lang.pick("Boa! Continue.", "Good! Keep going.")), TutorialPanel.Feedback.SUCCESS)
 	_refresh_buttons()
 
 
@@ -292,7 +292,7 @@ func _judge_play(m: int, mover: int) -> void:
 	var state := game.state
 	if step.get("goal", "mate") == "promote" and mover == _student and Move.is_promotion(m):
 		if _can_be_captured(Move.to_sq(m)):
-			_fail("A nova peça pode ser capturada pelo rei! Tente de novo.")
+			_fail(Lang.pick("A nova peça pode ser capturada pelo rei! Tente de novo.", "The new piece can be captured by the king! Try again."))
 		else:
 			_complete()
 		return
@@ -300,9 +300,9 @@ func _judge_play(m: int, mover: int) -> void:
 		if state.status == GameState.Status.CHECKMATE and state.winner == _student:
 			_complete()
 		elif state.status == GameState.Status.STALEMATE:
-			_fail("[b]Afogamento![/b] O rei preto não tinha lances e não estava em xeque: empate.")
+			_fail(Lang.pick("[b]Afogamento![/b] O rei preto não tinha lances e não estava em xeque: empate.", "[b]Stalemate![/b] The black king had no moves and was not in check: a draw."))
 		else:
-			_fail("A partida terminou empatada (%s)." % state.status_text().to_lower())
+			_fail(Lang.pick("A partida terminou empatada (%s).", "The game ended in a draw (%s).") % Lang.draw_reason(state).to_lower())
 		return
 	if mover == _student:
 		game.start_ai(step.get("level", 1))
@@ -311,7 +311,7 @@ func _judge_play(m: int, mover: int) -> void:
 func _fail(text: String) -> void:
 	failed = true
 	game.cancel_ai()
-	panel.set_feedback(text + "\nClique em [b]Recomeçar[/b].", TutorialPanel.Feedback.ERROR)
+	panel.set_feedback(text + "\n" + Lang.pick("Clique em [b]Recomeçar[/b].", "Click [b]Restart[/b]."), TutorialPanel.Feedback.ERROR)
 	_refresh_buttons()
 
 
@@ -320,13 +320,13 @@ func _complete() -> void:
 	_auto_playing = false
 	var text: String = step.get("done", "")
 	if _type() == "demo" and text == "":
-		text = "Clique em [b]Avançar[/b] quando quiser."
+		text = Lang.pick("Clique em [b]Avançar[/b] quando quiser.", "Click [b]Next[/b] when you are ready.")
 	elif text == "":
-		text = "Muito bem!"
+		text = Lang.pick("Muito bem!", "Well done!")
 	var last := step_index == steps().size() - 1
 	if last:
 		TutorialProgress.mark_done(lesson["id"])
-		text += "\n\n[b]Lição concluída![/b]"
+		text += "\n\n" + Lang.pick("[b]Lição concluída![/b]", "[b]Lesson complete![/b]")
 	panel.set_feedback(text, TutorialPanel.Feedback.SUCCESS)
 	if _type() != "info":
 		game.sfx.play(Sfx.Sound.PROMOTE if last else Sfx.Sound.SELECT)
@@ -338,7 +338,7 @@ func _complete() -> void:
 
 func _prompt_find(prefix: String = "") -> void:
 	var target: Dictionary = step["targets"][_find_index]
-	panel.set_feedback("%sClique em: [b]%s[/b]" % [prefix, target["label"]],
+	panel.set_feedback(("%s" + Lang.pick("Clique em: [b]%s[/b]", "Click: [b]%s[/b]")) % [prefix, target["label"]],
 			TutorialPanel.Feedback.SUCCESS if prefix != "" else TutorialPanel.Feedback.NEUTRAL)
 
 
@@ -373,9 +373,9 @@ func _auto_play(ucis: Array, delay: float, on_done: Callable) -> void:
 
 func _refresh_buttons() -> void:
 	var last_step := step_index == steps().size() - 1
-	var label := "Avançar ›"
+	var label := Lang.pick("Avançar ›", "Next ›")
 	if last_step:
-		label = "Próxima lição ›" if lesson_index < Lessons.count() - 1 else "Voltar às lições"
+		label = Lang.pick("Próxima lição ›", "Next lesson ›") if lesson_index < Lessons.count() - 1 else Lang.pick("Voltar às lições", "Back to lessons")
 	panel.set_buttons(step_index > 0, completed, label,
 			not completed and not _auto_playing and _type() in ["find", "collect", "move", "play"],
 			_type() != "info")
@@ -450,7 +450,7 @@ func _can_be_captured(square: int) -> bool:
 func _piece_names(letters: String) -> String:
 	var names := []
 	for ch in letters:
-		names.append(UiStyle.PIECE_NAMES_PT[PIECE_LETTERS.find(ch) + 1])
+		names.append(Lang.t(UiStyle.PIECE_NAMES[PIECE_LETTERS.find(ch) + 1]).to_lower())
 	return ", ".join(names)
 
 

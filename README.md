@@ -40,10 +40,18 @@ move and a king in check are highlighted. In hot-seat the camera swings to
 the other side after each move - turn that off with "Rotate board each turn".
 Against the computer, Undo takes back your move and the reply.
 
+## Language
+
+The whole game - menu, HUD and the tutorial - is in English or Brazilian
+Portuguese, picked with "Language" at the top of the main menu (it follows
+the system language until you choose, and is remembered). UI strings go
+through `Lang.t()` with the Portuguese in [`ui/lang.gd`](ui/lang.gd); the
+lessons are written in both languages in `tutorial/lessons.gd`.
+
 ## Learn to play (tutorial)
 
-"Aprender a jogar" in the main menu opens an interactive course in Brazilian
-Portuguese for people who have never played: 26 lessons in 8 chapters, from
+"Learn to play" in the main menu opens an interactive course, in English or
+Brazilian Portuguese, for people who have never played: 26 lessons in 8 chapters, from
 the board and how each piece moves, through captures, check and mate,
 castling, promotion and en passant, to opening principles, tactics (fork,
 pin, skewer, discovered attack, mate in two) and endgames played against the

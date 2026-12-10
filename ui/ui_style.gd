@@ -19,7 +19,6 @@ const INK := Color(0.10, 0.065, 0.035)      # text on gold
 ## Filled chess glyphs, indexed by piece type.
 const GLYPHS := ["", "♟", "♞", "♝", "♜", "♛", "♚"]
 const PIECE_NAMES := ["", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"]
-const PIECE_NAMES_PT := ["", "peão", "cavalo", "bispo", "torre", "dama", "rei"]
 
 const CURSOR_SIZE := 44
 const CURSOR_HOTSPOT := Vector2(3, 3)

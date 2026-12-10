@@ -40,6 +40,8 @@ static var stockfish_args := PackedStringArray()
 ## The tutorial lesson to open in the game scene (index into Lessons.flat()),
 ## or -1 for a normal game. Not saved.
 static var tutorial_lesson: int = -1
+## Interface language (a Lang code); follows the system until chosen.
+static var language: String = Lang.system_default()
 
 
 ## The PieceSet selected in the menu, with the selected material preset
@@ -89,6 +91,7 @@ static func save() -> void:
 	cfg.set_value("game", "auto_rotate_camera", auto_rotate_camera)
 	cfg.set_value("game", "sound", sound)
 	cfg.set_value("game", "music", music)
+	cfg.set_value("game", "language", language)
 	cfg.set_value("look", "camera_pitch", camera_pitch)
 	cfg.set_value("look", "version", LOOK_VERSION)
 	cfg.set_value("look", "material_preset", material_preset)
@@ -100,6 +103,7 @@ static func save() -> void:
 static func load_saved() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_FILE) != OK:
+		Lang.set_language(language)
 		return
 	mode = clampi(cfg.get_value("game", "mode", 0), 0, 1) as Mode
 	human_color = Piece.BLACK if cfg.get_value("game", "human_color", Piece.WHITE) == Piece.BLACK else Piece.WHITE
@@ -117,3 +121,5 @@ static func load_saved() -> void:
 		piece_set_path = PieceSet.BUILTIN_MEDIEVAL
 		material_preset = MaterialPresets.Preset.ANTIQUE_METAL
 	stockfish_path = str(cfg.get_value("engine", "stockfish_path", ""))
+	language = str(cfg.get_value("game", "language", Lang.system_default()))
+	Lang.set_language(language)

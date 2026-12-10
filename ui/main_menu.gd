@@ -29,6 +29,7 @@ var _lessons_box: VBoxContainer
 
 func _ready() -> void:
 	GameSettings.load_saved()
+	Lang.set_language(GameSettings.language)
 	Sfx.warm_up()
 	_color_choice = 1 if GameSettings.human_color == Piece.BLACK else 0
 	_piece_sets = GameSettings.available_piece_sets()
@@ -79,6 +80,11 @@ func _on_layout(mode: int) -> void:
 			panel.offset_top = margin
 			panel.offset_bottom = -margin
 		_camera_rig.set_frame(false, -(PANEL_WIDTH + margin), 0.0)
+
+
+# Applies the current layout again (after the panels were rebuilt).
+func _relayout() -> void:
+	_on_layout(UiLayout.mode_for(Vector2(get_window().size)))
 
 
 func _process(delta: float) -> void:
@@ -137,6 +143,46 @@ func set_color_choice(index: int) -> void:
 
 func set_level(index: int) -> void:
 	GameSettings.ai_level = index
+
+
+## Switches the interface language and rebuilds the menu in it.
+func set_language(index: int) -> void:
+	var code: String = Lang.LANGUAGES[index][0]
+	if code == GameSettings.language:
+		return
+	GameSettings.language = code
+	Lang.set_language(code)
+	GameSettings.save()
+	_rebuild_ui()
+
+
+# Throws the panels away and builds them again (after a language change).
+func _rebuild_ui() -> void:
+	var showing_lessons := is_showing_lessons()
+	var layer := _panel.get_parent()
+	layer.get_parent().remove_child(layer)
+	layer.queue_free()
+	_color_buttons.clear()
+	_level_buttons.clear()
+	_build_ui()
+	_build_lessons_panel()
+	_update_enabled()
+	_relayout()
+	show_lessons(showing_lessons)
+
+
+func _language_names() -> Array:
+	var names := []
+	for entry: Array in Lang.LANGUAGES:
+		names.append(entry[1])
+	return names
+
+
+func _language_index() -> int:
+	for i in Lang.LANGUAGES.size():
+		if Lang.LANGUAGES[i][0] == Lang.current:
+			return i
+	return 0
 
 
 func set_preset(index: int) -> void:
@@ -225,9 +271,10 @@ func _build_ui() -> void:
 
 	var title := UiStyle.make_title("Chess 3D", 54)
 	box.add_child(title)
-	box.add_child(UiStyle.make_label("Play on one computer, or against the engine.", 14, UiStyle.TEXT_DIM))
+	box.add_child(UiStyle.make_label(Lang.t("Play on one computer, or against the engine."), 14, UiStyle.TEXT_DIM))
 	box.add_child(UiStyle.make_divider())
 
+	_add_choice_row(box, "Language", _language_names(), _language_index(), set_language)
 	_add_choice_row(box, "Mode", ["Two players", "vs Computer"], int(GameSettings.mode), set_mode)
 	_color_row = _add_choice_row(box, "Play as", ["White", "Black", "Random"], _color_choice,
 			set_color_choice, _color_buttons)
@@ -235,10 +282,10 @@ func _build_ui() -> void:
 			set_level, _level_buttons)
 	_engine_row = VBoxContainer.new()
 	box.add_child(_engine_row)
-	_engine_row.add_child(UiStyle.make_label("Stockfish executable (optional)", 13, UiStyle.TEXT_DIM))
+	_engine_row.add_child(UiStyle.make_label(Lang.t("Stockfish executable (optional)"), 13, UiStyle.TEXT_DIM))
 	var engine_path := LineEdit.new()
 	engine_path.name = "StockfishPath"
-	engine_path.placeholder_text = "Empty = built-in engine"
+	engine_path.placeholder_text = Lang.t("Empty = built-in engine")
 	engine_path.text = GameSettings.stockfish_path
 	engine_path.add_theme_font_size_override("font_size", 13)
 	engine_path.text_changed.connect(func(text: String) -> void: GameSettings.stockfish_path = text.strip_edges())
@@ -246,22 +293,22 @@ func _build_ui() -> void:
 	# An external engine can only be started on a desktop.
 	_engine_row.visible = not (UiLayout.is_touch() or OS.has_feature("web"))
 	box.add_child(UiStyle.make_divider())
-	box.add_child(UiStyle.make_label("Look", 13, UiStyle.TEXT_DIM))
+	box.add_child(UiStyle.make_label(Lang.t("Look"), 13, UiStyle.TEXT_DIM))
 	var looks := OptionButton.new()
 	looks.name = "LookPicker"
 	UiStyle.style_button(looks)
 	for preset_name: String in MaterialPresets.NAMES:
-		looks.add_item(preset_name)
+		looks.add_item(Lang.t(preset_name))
 	looks.select(GameSettings.material_preset)
 	looks.item_selected.connect(set_preset)
 	box.add_child(looks)
 
-	box.add_child(UiStyle.make_label("Pieces", 13, UiStyle.TEXT_DIM))
+	box.add_child(UiStyle.make_label(Lang.t("Pieces"), 13, UiStyle.TEXT_DIM))
 	var sets := OptionButton.new()
 	UiStyle.style_button(sets)
 	var selected := 0
 	for i in _piece_sets.size():
-		sets.add_item(_piece_sets[i]["name"])
+		sets.add_item(Lang.t(_piece_sets[i]["name"]))
 		if _piece_sets[i]["path"] == GameSettings.piece_set_path:
 			selected = i
 	sets.select(selected)
@@ -269,7 +316,7 @@ func _build_ui() -> void:
 	box.add_child(sets)
 
 	_rotate_check = CheckButton.new()
-	_rotate_check.text = "Rotate board each turn"
+	_rotate_check.text = Lang.t("Rotate board each turn")
 	_rotate_check.button_pressed = GameSettings.auto_rotate_camera
 	_rotate_check.add_theme_font_size_override("font_size", 14)
 	_rotate_check.focus_mode = Control.FOCUS_NONE
@@ -278,7 +325,7 @@ func _build_ui() -> void:
 
 	var sound_check := CheckButton.new()
 	sound_check.name = "SoundCheck"
-	sound_check.text = "Sound effects"
+	sound_check.text = Lang.t("Sound effects")
 	sound_check.button_pressed = GameSettings.sound
 	sound_check.add_theme_font_size_override("font_size", 14)
 	sound_check.focus_mode = Control.FOCUS_NONE
@@ -287,28 +334,28 @@ func _build_ui() -> void:
 
 	var music_check := CheckButton.new()
 	music_check.name = "MusicCheck"
-	music_check.text = "Menu music"
+	music_check.text = Lang.t("Menu music")
 	music_check.button_pressed = GameSettings.music
 	music_check.add_theme_font_size_override("font_size", 14)
 	music_check.focus_mode = Control.FOCUS_NONE
 	music_check.toggled.connect(set_music)
 	box.add_child(music_check)
 
-	var start := UiStyle.make_button("Start game", 22)
+	var start := UiStyle.make_button(Lang.t("Start game"), 22)
 	start.name = "StartButton"
 	UiStyle.style_primary(start, 26)
 	start.pressed.connect(start_game)
 	column.add_child(start)
 
-	var learn := UiStyle.make_button("Aprender a jogar", 16)
+	var learn := UiStyle.make_button(Lang.t("Learn to play"), 16)
 	learn.name = "LearnButton"
-	learn.tooltip_text = "Tutorial interativo: do zero ao intermediário"
+	learn.tooltip_text = Lang.t("Interactive tutorial: from zero to intermediate")
 	learn.pressed.connect(show_lessons.bind(true))
 	column.add_child(learn)
 
 	# Phones and browsers have their own way out.
 	if not (OS.has_feature("mobile") or OS.has_feature("web")):
-		var quit := UiStyle.make_button("Quit", 15)
+		var quit := UiStyle.make_button(Lang.t("Quit"), 15)
 		quit.pressed.connect(func() -> void: get_tree().quit())
 		column.add_child(quit)
 
@@ -344,8 +391,8 @@ func _fill_lessons() -> void:
 		if TutorialProgress.is_done(l["id"]):
 			done += 1
 
-	_lessons_box.add_child(UiStyle.make_title("Aprender a jogar", 34))
-	var intro := UiStyle.make_label("Do zero ao intermediário: regras, táticas e finais, no tabuleiro. %d de %d lições concluídas."
+	_lessons_box.add_child(UiStyle.make_title(Lang.t("Learn to play"), 34))
+	var intro := UiStyle.make_label(Lang.t("From zero to intermediate: rules, tactics and endgames, on the board. %d of %d lessons done.")
 			% [done, all.size()], 14, UiStyle.TEXT_DIM)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lessons_box.add_child(intro)
@@ -381,12 +428,12 @@ func _fill_lessons() -> void:
 		list.add_child(summary)
 
 	var next := TutorialProgress.next_lesson()
-	var go := UiStyle.make_button("Começar" if done == 0 else "Continuar: %s" % all[next]["title"], 18)
+	var go := UiStyle.make_button(Lang.t("Start") if done == 0 else Lang.t("Continue: %s") % all[next]["title"], 18)
 	go.name = "ContinueButton"
 	UiStyle.style_primary(go, 18)
 	go.pressed.connect(start_lesson.bind(next))
 	_lessons_box.add_child(go)
-	var back := UiStyle.make_button("‹ Voltar", 15)
+	var back := UiStyle.make_button(Lang.t("‹ Back"), 15)
 	back.name = "BackButton"
 	back.pressed.connect(show_lessons.bind(false))
 	_lessons_box.add_child(back)
@@ -405,13 +452,13 @@ func _add_choice_row(parent: Control, title: String, options: Array, selected: i
 	var wrapper := VBoxContainer.new()
 	wrapper.add_theme_constant_override("separation", 5)
 	parent.add_child(wrapper)
-	wrapper.add_child(UiStyle.make_label(title, 13, UiStyle.TEXT_DIM))
+	wrapper.add_child(UiStyle.make_label(Lang.t(title), 13, UiStyle.TEXT_DIM))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	wrapper.add_child(row)
 	var group := ButtonGroup.new()
 	for i in options.size():
-		var b := UiStyle.make_button(str(options[i]), 14)
+		var b := UiStyle.make_button(Lang.t(str(options[i])), 14)
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = i == selected

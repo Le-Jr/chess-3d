@@ -58,6 +58,7 @@ func _initialize() -> void:
 			var checks_before: int = suite.checks
 			var t0 := Time.get_ticks_msec()
 			suite.begin(mname)
+			Lang.set_language(Lang.EN)  # tests compare English text unless they pick
 			@warning_ignore("redundant_await")
 			await suite.call(mname)  # tests may be coroutines (animation tests wait for timers)
 			var ms := Time.get_ticks_msec() - t0

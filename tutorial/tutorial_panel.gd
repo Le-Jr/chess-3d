@@ -67,7 +67,7 @@ func set_layout(mode: int) -> void:
 func show_step(chapter: String, title: String, step: int, steps: int, text: String) -> void:
 	_chapter.text = chapter.to_upper()
 	_title.text = title
-	_step.text = "Passo %d de %d" % [step + 1, steps]
+	_step.text = Lang.pick("Passo %d de %d", "Step %d of %d") % [step + 1, steps]
 	_text.text = text
 	_text.scroll_to_line(0)
 	set_feedback("")
@@ -155,12 +155,12 @@ func _build() -> void:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	box.add_child(grid)
-	_back = _add_button(grid, "‹ Voltar", back_pressed)
-	_hint = _add_button(grid, "Dica", hint_pressed)
-	_restart = _add_button(grid, "Recomeçar", restart_pressed)
-	_next = _add_button(grid, "Avançar ›", next_pressed)
+	_back = _add_button(grid, Lang.pick("‹ Voltar", "‹ Back"), back_pressed)
+	_hint = _add_button(grid, Lang.pick("Dica", "Hint"), hint_pressed)
+	_restart = _add_button(grid, Lang.pick("Recomeçar", "Restart"), restart_pressed)
+	_next = _add_button(grid, Lang.pick("Avançar ›", "Next ›"), next_pressed)
 	_next.name = "NextButton"
-	_lessons = _add_button(box, "Lições", lessons_pressed)
+	_lessons = _add_button(box, Lang.pick("Lições", "Lessons"), lessons_pressed)
 
 
 func _make_rich_text() -> RichTextLabel:

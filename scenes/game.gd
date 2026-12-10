@@ -393,7 +393,7 @@ func _play_checkmate(king: Piece3D) -> void:
 	camera_rig.shake(0.09)
 	hud.impact_flash(0.30, Color(1.0, 0.72, 0.45))
 	hud.set_letterbox(true)
-	hud.announce("Checkmate", "%s is victorious" % Piece.color_name(state.winner))
+	hud.announce(Lang.t("Checkmate"), Lang.t("%s is victorious") % Lang.color_name(state.winner))
 	# Look at where the king will lie, from the side he falls toward.
 	var fall := Vector3(away.x, 0.0, away.z).normalized() * 0.45
 	var side := 30.0 if fall.x >= 0.0 else -30.0

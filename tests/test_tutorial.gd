@@ -42,6 +42,23 @@ func _valid_squares(names: Array, where: String) -> void:
 
 
 func test_curriculum_is_sound() -> void:
+	for language: String in [Lang.PT_BR, Lang.EN]:
+		Lang.set_language(language)
+		_check_curriculum()
+	# Every text exists in both languages.
+	Lang.set_language(Lang.PT_BR)
+	var pt := Lessons.flat()
+	Lang.set_language(Lang.EN)
+	var en := Lessons.flat()
+	for i in pt.size():
+		for j in pt[i]["steps"].size():
+			check(pt[i]["steps"][j]["text"] != en[i]["steps"][j]["text"],
+					"%s step %d is translated" % [pt[i]["id"], j + 1])
+	eq(en[0]["chapter"], "First steps", "English chapter titles")
+	eq(pt[0]["chapter"], "Primeiros passos", "Portuguese chapter titles")
+
+
+func _check_curriculum() -> void:
 	var all := Lessons.flat()
 	check(all.size() >= 20, "a full course (%d lessons)" % all.size())
 	var ids := {}
@@ -130,6 +147,12 @@ func _check_line(state: GameState, step: Dictionary, student: int, where: String
 
 # Plays every lesson in the game scene, clicking like a student.
 func test_every_lesson_plays_through() -> void:
+	for language: String in [Lang.PT_BR, Lang.EN]:
+		Lang.set_language(language)
+		_play_every_lesson()
+
+
+func _play_every_lesson() -> void:
 	TutorialProgress.reset()
 	var all := Lessons.flat()
 	for index in all.size():
@@ -179,6 +202,7 @@ func _click_move(game: ChessGame, uci: String) -> void:
 
 
 func test_wrong_moves_and_hints() -> void:
+	Lang.set_language(Lang.PT_BR)
 	TutorialProgress.reset()
 	var game := _open(Lessons.index_of("values"))
 	var tutor := game.tutorial
@@ -220,6 +244,7 @@ func test_wrong_moves_and_hints() -> void:
 
 
 func test_play_goals_are_judged() -> void:
+	Lang.set_language(Lang.PT_BR)
 	TutorialProgress.reset()
 	var game := _open(Lessons.index_of("pawn_ending"))
 	var tutor := game.tutorial
@@ -284,3 +309,59 @@ func test_practice_positions() -> void:
 	check(not state.is_game_over(), "and the game is not over")
 	check(not state.reset("8/8/8/8/3R4/8/8/8 w - - 0 1"), "but is refused as a real game")
 	check(not state.practice, "falling back to a normal game")
+
+
+func test_english_tutorial() -> void:
+	Lang.set_language(Lang.EN)
+	TutorialProgress.reset()
+	var game := _open(Lessons.index_of("values"))
+	var tutor := game.tutorial
+	eq(tutor.panel.step_label(), "Step 1 of 3", "the panel speaks English")
+	check(tutor.panel.body_text().begins_with("Not every piece"), "so does the lesson")
+	tutor.next()
+	_click_move(game, "d4f5")
+	check(tutor.panel.feedback_text().contains("only worth 1"), "and the feedback")
+	_click_move(game, "d4c6")
+	eq(tutor.panel.next_button().text, "Next ›", "the buttons too")
+	_close()
+	TutorialProgress.reset()
+
+
+func test_language_switch() -> void:
+	var backup := ""
+	if FileAccess.file_exists(GameSettings.SETTINGS_FILE):
+		backup = FileAccess.get_file_as_string(GameSettings.SETTINGS_FILE)
+	var saved_language := GameSettings.language
+	TutorialProgress.persist = false
+	var menu: Node = (load("res://ui/main_menu.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(menu)
+	menu.set_language(0)  # Português
+	eq(Lang.current, Lang.PT_BR, "Portuguese selected")
+	var start: Button = menu._panel.find_child("StartButton", true, false)
+	eq(start.text, "Iniciar partida", "the menu is rebuilt in Portuguese")
+	menu.show_lessons(true)
+	var go: Button = menu._lessons_panel.find_child("ContinueButton", true, false)
+	check(go.text == "Começar" or go.text.begins_with("Continuar"), "the lesson list too")
+	menu.show_lessons(false)
+	menu.set_language(1)  # English
+	start = menu._panel.find_child("StartButton", true, false)
+	eq(start.text, "Start game", "and back to English")
+	eq(GameSettings.language, Lang.EN, "the choice is stored")
+	menu.get_parent().remove_child(menu)
+	menu.free()
+
+	# The HUD follows the language.
+	Lang.set_language(Lang.PT_BR)
+	GameSettings.animations = false
+	_scene = (load("res://scenes/game.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(_scene)
+	eq(_scene.hud._turn_label.text, "Vez das Brancas", "the HUD speaks Portuguese")
+	_scene.debug_play_moves("f2f3,e7e5,g2g4,d8h4")
+	eq(_scene.hud._game_over_title.text, "Xeque-mate", "checkmate in Portuguese")
+	_close()
+
+	GameSettings.language = saved_language
+	if backup != "":
+		var f := FileAccess.open(GameSettings.SETTINGS_FILE, FileAccess.WRITE)
+		f.store_string(backup)
+		f.close()

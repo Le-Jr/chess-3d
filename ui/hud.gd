@@ -52,6 +52,7 @@ var _last_state: GameState
 var _auto_rotate_on := false
 var _auto_rotate_available := true
 var _menu_available := true
+var _panel_visible := true
 var _dialog_centers: Array[CenterContainer] = []
 var _camera_slider: HSlider
 var _bar_top: ColorRect
@@ -121,6 +122,16 @@ func set_auto_rotate(enabled: bool, available: bool) -> void:
 	_auto_rotate_available = available
 	_auto_rotate.set_pressed_no_signal(enabled)
 	_auto_rotate.disabled = not available
+
+
+## Hides the side panel (the tutorial shows its own in its place).
+func set_panel_visible(visible_now: bool) -> void:
+	_panel_visible = visible_now
+	_panel.visible = visible_now
+
+
+func is_panel_visible() -> bool:
+	return _panel_visible
 
 
 func set_menu_available(available: bool) -> void:
@@ -514,6 +525,7 @@ func _build_side_panel(mode: int = UiLayout.Mode.WIDE) -> void:
 	_add_button(buttons, "New" if portrait else "New game", func() -> void: new_game_requested.emit())
 	_menu_button = _add_button(buttons, "Menu", func() -> void: menu_requested.emit())
 	_menu_button.visible = _menu_available
+	_panel.visible = _panel_visible
 
 
 func _make_captured_label(color: Color, outline: Color, small: bool = false) -> Label:

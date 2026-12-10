@@ -40,6 +40,27 @@ move and a king in check are highlighted. In hot-seat the camera swings to
 the other side after each move - turn that off with "Rotate board each turn".
 Against the computer, Undo takes back your move and the reply.
 
+## Learn to play (tutorial)
+
+"Aprender a jogar" in the main menu opens an interactive course in Brazilian
+Portuguese for people who have never played: 26 lessons in 8 chapters, from
+the board and how each piece moves, through captures, check and mate,
+castling, promotion and en passant, to opening principles, tactics (fork,
+pin, skewer, discovered attack, mate in two) and endgames played against the
+engine. Lessons are played on the 3D board: collect stars with a piece, find
+squares, play the right move (wrong ones are explained, "Dica" shows a hint)
+or watch a demonstration. Finished lessons are remembered in
+`user://tutorial.cfg`.
+
+- [`tutorial/lessons.gd`](tutorial/lessons.gd) - the curriculum, as data
+  (the step format is documented at the top).
+- [`tutorial/tutorial_controller.gd`](tutorial/tutorial_controller.gd) - runs
+  a lesson inside the game scene; [`tutorial/tutorial_panel.gd`](tutorial/tutorial_panel.gd)
+  is its panel.
+- `tests/test_tutorial.gd` checks every position and solution against the
+  rules and plays every lesson through by clicking, so a broken lesson fails
+  the tests.
+
 ## Mobile port (branch `mobile-port`)
 
 This branch adapts the game to phones and tablets; `main` stays the desktop

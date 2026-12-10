@@ -19,6 +19,9 @@ var status: Status = Status.ONGOING
 ## Piece.WHITE / Piece.BLACK after a checkmate, otherwise 0.
 var winner: int = 0
 var start_fen: String = Board.START_FEN
+## A practice position (the tutorial): kings are optional and the game never
+## ends by itself.
+var practice := false
 
 ## One entry per ply played.
 var move_history := PackedInt32Array()
@@ -39,9 +42,11 @@ func _init(fen: String = Board.START_FEN) -> void:
 
 ## Starts a new game from `fen`. Returns false (and starts from the standard
 ## position) if the FEN is invalid.
-func reset(fen: String = Board.START_FEN) -> bool:
-	var ok := board.load_fen(fen)
+func reset(fen: String = Board.START_FEN, practice_position: bool = false) -> bool:
+	practice = practice_position
+	var ok := board.load_fen(fen, practice)
 	if not ok:
+		practice = false
 		board.load_fen(Board.START_FEN)
 	start_fen = board.to_fen()
 	move_history.clear()
@@ -229,6 +234,9 @@ func undo() -> bool:
 
 func _update_status() -> void:
 	winner = 0
+	if practice:
+		status = Status.ONGOING
+		return
 	if legal_moves().is_empty():
 		if is_check():
 			status = Status.CHECKMATE

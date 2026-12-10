@@ -95,7 +95,7 @@ func piece_at(square: int) -> int:
 ## is malformed. Castling rights and the e.p. square are sanitized: rights
 ## without king/rook on their home squares and impossible e.p. squares are
 ## dropped.
-func load_fen(fen: String) -> bool:
+func load_fen(fen: String, practice: bool = false) -> bool:
 	var parts := fen.strip_edges().split(" ", false)
 	if parts.size() < 2:
 		return false
@@ -129,7 +129,10 @@ func load_fen(fen: String) -> bool:
 				file += 1
 		if file != 8:
 			return false
-	if king_count[0] != 1 or king_count[1] != 1:
+	# Practice positions (the tutorial) may leave out either king.
+	if king_count[0] > 1 or king_count[1] > 1:
+		return false
+	if not practice and (king_count[0] != 1 or king_count[1] != 1):
 		return false
 
 	var new_side: int

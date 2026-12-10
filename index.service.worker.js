@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1796942252|4885501';
+const CACHE_VERSION = '1796945264|2594353';
 /** @type {string} */
 const CACHE_PREFIX = 'Chess 3D-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;

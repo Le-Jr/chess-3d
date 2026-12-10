@@ -42,6 +42,8 @@ var _game_over_title: Label
 var _game_over_detail: Label
 var _thinking := false
 
+var _panel: PanelContainer
+var _panel_visible := true
 var _camera_slider: HSlider
 var _bar_top: ColorRect
 var _bar_bottom: ColorRect
@@ -107,6 +109,16 @@ func set_thinking(thinking: bool, state: GameState) -> void:
 func set_auto_rotate(enabled: bool, available: bool) -> void:
 	_auto_rotate.set_pressed_no_signal(enabled)
 	_auto_rotate.disabled = not available
+
+
+## Hides the side panel (the tutorial shows its own in its place).
+func set_panel_visible(visible_now: bool) -> void:
+	_panel_visible = visible_now
+	_panel.visible = visible_now
+
+
+func is_panel_visible() -> bool:
+	return _panel_visible
 
 
 func set_menu_available(available: bool) -> void:
@@ -325,6 +337,7 @@ func _captured_text(state: GameState, by: int) -> String:
 func _build_side_panel() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "SidePanel"
+	_panel = panel
 	panel.theme = UiStyle.theme()
 	panel.add_theme_stylebox_override("panel", UiStyle.panel())
 	UiStyle.decorate(panel)
@@ -407,6 +420,7 @@ func _build_side_panel() -> void:
 	_add_button(buttons, "Flip board", func() -> void: flip_requested.emit())
 	_add_button(buttons, "New game", func() -> void: new_game_requested.emit())
 	_menu_button = _add_button(buttons, "Menu", func() -> void: menu_requested.emit())
+	_panel.visible = _panel_visible
 
 
 func _make_captured_label(color: Color, outline: Color) -> Label:

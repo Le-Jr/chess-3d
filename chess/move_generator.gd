@@ -135,6 +135,8 @@ static func _add_castling(b: Board, moves: PackedInt32Array) -> void:
 
 ## True if `square` is attacked by any piece of color `by`.
 static func is_square_attacked(b: Board, square: int, by: int) -> bool:
+	if square < 0:
+		return false  # a missing king (practice positions) is never attacked
 	var sqs := b.squares
 
 	# Pawns: a white pawn on s attacks s+15 and s+17.

@@ -22,6 +22,9 @@ var _level_row: Control
 var _rotate_check: CheckButton
 var _engine_row: Control
 var _music: MenuMusic
+var _panel: PanelContainer
+var _lessons_panel: PanelContainer
+var _lessons_box: VBoxContainer
 
 
 func _ready() -> void:
@@ -44,8 +47,13 @@ func _ready() -> void:
 	add_child(_music)
 
 	_build_ui()
+	_build_lessons_panel()
 	_refresh_preview()
 	_update_enabled()
+	# Coming back from a lesson: reopen the list of lessons.
+	if GameSettings.tutorial_lesson >= 0:
+		show_lessons(true)
+	GameSettings.tutorial_lesson = -1
 
 
 func _process(delta: float) -> void:
@@ -57,9 +65,29 @@ func _process(delta: float) -> void:
 
 ## Applies the menu choices and switches to the game scene.
 func start_game() -> void:
+	GameSettings.tutorial_lesson = -1
 	apply_choices()
 	GameSettings.save()
 	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## Opens tutorial lesson `index` (see Lessons.flat()) in the game scene.
+func start_lesson(index: int) -> void:
+	GameSettings.save()
+	GameSettings.tutorial_lesson = index
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## Swaps the options panel for the list of lessons (or back).
+func show_lessons(on: bool) -> void:
+	if on:
+		_fill_lessons()
+	_lessons_panel.visible = on
+	_panel.visible = not on
+
+
+func is_showing_lessons() -> bool:
+	return _lessons_panel.visible
 
 
 ## Resolves "Random" and stores the color choice in GameSettings.
@@ -143,6 +171,7 @@ func _build_ui() -> void:
 
 	var panel := PanelContainer.new()
 	panel.name = "MenuPanel"
+	_panel = panel
 	panel.theme = UiStyle.theme()
 	panel.add_theme_stylebox_override("panel", UiStyle.panel(6, 24))
 	UiStyle.decorate(panel)
@@ -236,9 +265,94 @@ func _build_ui() -> void:
 	start.pressed.connect(start_game)
 	box.add_child(start)
 
+	var learn := UiStyle.make_button("Aprender a jogar", 16)
+	learn.name = "LearnButton"
+	learn.tooltip_text = "Tutorial interativo: do zero ao intermediário"
+	learn.pressed.connect(show_lessons.bind(true))
+	box.add_child(learn)
+
 	var quit := UiStyle.make_button("Quit", 15)
 	quit.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(quit)
+
+
+# The tutorial: lessons grouped by chapter, the finished ones marked with a
+# bright gem, and a button that picks up where you left off.
+func _build_lessons_panel() -> void:
+	var layer := _panel.get_parent()
+	_lessons_panel = PanelContainer.new()
+	_lessons_panel.name = "LessonsPanel"
+	_lessons_panel.theme = UiStyle.theme()
+	_lessons_panel.add_theme_stylebox_override("panel", UiStyle.panel(6, 24))
+	UiStyle.decorate(_lessons_panel)
+	_lessons_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_lessons_panel.offset_left = PANEL_MARGIN
+	_lessons_panel.offset_right = PANEL_MARGIN + PANEL_WIDTH
+	_lessons_panel.offset_top = PANEL_MARGIN
+	_lessons_panel.offset_bottom = -PANEL_MARGIN
+	_lessons_panel.visible = false
+	layer.add_child(_lessons_panel)
+	_lessons_box = VBoxContainer.new()
+	_lessons_box.add_theme_constant_override("separation", 8)
+	_lessons_panel.add_child(_lessons_box)
+
+
+func _fill_lessons() -> void:
+	for child in _lessons_box.get_children():
+		_lessons_box.remove_child(child)
+		child.queue_free()
+	var all := Lessons.flat()
+	var done := 0
+	for l: Dictionary in all:
+		if TutorialProgress.is_done(l["id"]):
+			done += 1
+
+	_lessons_box.add_child(UiStyle.make_title("Aprender a jogar", 34))
+	var intro := UiStyle.make_label("Do zero ao intermediário: regras, táticas e finais, no tabuleiro. %d de %d lições concluídas."
+			% [done, all.size()], 14, UiStyle.TEXT_DIM)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lessons_box.add_child(intro)
+	_lessons_box.add_child(UiStyle.make_divider())
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "LessonList"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lessons_box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var chapter := -1
+	for i in all.size():
+		var l: Dictionary = all[i]
+		if l["chapter_index"] != chapter:
+			chapter = l["chapter_index"]
+			var heading := UiStyle.make_heading("%d · %s" % [chapter + 1, l["chapter"]])
+			list.add_child(heading)
+		var b := UiStyle.make_button(l["title"], 15)
+		b.name = "Lesson_%s" % l["id"]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.icon = UiStyle._gem_icon(TutorialProgress.is_done(l["id"]))
+		var highlighted := TutorialProgress.is_done(l["id"]) or i == TutorialProgress.next_lesson()
+		b.modulate = Color.WHITE if highlighted else Color(1, 1, 1, 0.82)
+		b.tooltip_text = l["summary"]
+		b.pressed.connect(start_lesson.bind(i))
+		list.add_child(b)
+		var summary := UiStyle.make_label(l["summary"], 12, UiStyle.TEXT_DIM)
+		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.add_child(summary)
+
+	var next := TutorialProgress.next_lesson()
+	var go := UiStyle.make_button("Começar" if done == 0 else "Continuar: %s" % all[next]["title"], 18)
+	go.name = "ContinueButton"
+	UiStyle.style_primary(go, 18)
+	go.pressed.connect(start_lesson.bind(next))
+	_lessons_box.add_child(go)
+	var back := UiStyle.make_button("‹ Voltar", 15)
+	back.name = "BackButton"
+	back.pressed.connect(show_lessons.bind(false))
+	_lessons_box.add_child(back)
 
 
 func _level_names() -> Array:

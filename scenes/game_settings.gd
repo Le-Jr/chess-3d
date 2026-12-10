@@ -37,6 +37,9 @@ static var animations: bool = true
 static var stockfish_path: String = ""
 ## Extra command-line arguments for that executable (normally none).
 static var stockfish_args := PackedStringArray()
+## The tutorial lesson to open in the game scene (index into Lessons.flat()),
+## or -1 for a normal game. Not saved.
+static var tutorial_lesson: int = -1
 
 
 ## The PieceSet selected in the menu, with the selected material preset

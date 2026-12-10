@@ -16,6 +16,10 @@ const COLOR_SELECTED := Color(0.95, 0.85, 0.25)
 const COLOR_MOVE := Color(0.30, 0.85, 0.45)
 const COLOR_LAST_MOVE := Color(0.95, 0.70, 0.20)
 const COLOR_CHECK := Color(1.0, 0.18, 0.12)
+## Tutorial: squares the lesson points at, and the stars to collect.
+const COLOR_MARK := Color(0.35, 0.70, 1.0)
+const COLOR_HINT := Color(0.95, 0.45, 1.0)
+const COLOR_STAR := Color(1.0, 0.80, 0.30)
 
 var _tiles: MeshInstance3D
 var _frame: MeshInstance3D
@@ -30,6 +34,15 @@ var _rings: Array[MeshInstance3D] = []
 var _dot_mesh: Mesh
 var _ring_mesh: Mesh
 var _move_material: StandardMaterial3D
+var _marks: Array[MeshInstance3D] = []
+var _hints: Array[MeshInstance3D] = []
+var _stars: Array[Node3D] = []
+var _star_glows: Array[MeshInstance3D] = []
+var _star_glow_material: StandardMaterial3D
+var _mark_material: StandardMaterial3D
+var _hint_material: StandardMaterial3D
+var _star_material: StandardMaterial3D
+var _star_time := 0.0
 
 
 func _init() -> void:
@@ -193,6 +206,120 @@ func clear_highlights() -> void:
 	clear_selection()
 	show_last_move(-1, -1)
 	show_check(-1)
+	show_marks(PackedInt32Array())
+	show_hint(PackedInt32Array())
+	show_stars(PackedInt32Array())
+
+
+## Tutorial: tints the given squares blue (what the lesson is talking about).
+func show_marks(squares: PackedInt32Array) -> void:
+	_fill_quads(_marks, squares, _mark_material, 0.0045)
+
+
+## Tutorial: tints the given squares violet (a hint: which piece, where to).
+func show_hint(squares: PackedInt32Array) -> void:
+	_fill_quads(_hints, squares, _hint_material, 0.005)
+
+
+## Tutorial: a floating gold star over each square, to be collected.
+func show_stars(squares: PackedInt32Array) -> void:
+	while _stars.size() < squares.size():
+		var star := MeshInstance3D.new()
+		star.mesh = _star_mesh()
+		star.material_override = _star_material
+		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(star)
+		_stars.append(star)
+	for i in _stars.size():
+		var on := i < squares.size()
+		_stars[i].visible = on
+		if on:
+			var pos := square_to_local(squares[i])
+			_stars[i].position = Vector3(pos.x, 0.45, pos.z)
+	# The square under each star glows too, so it reads from any angle.
+	_fill_quads(_star_glows, squares, _star_glow_material, 0.0042)
+	set_process(not squares.is_empty())
+
+
+## Squares with a star on them (tests).
+func star_squares() -> Array[int]:
+	var out: Array[int] = []
+	for s in _stars:
+		if s.visible:
+			out.append(local_to_square(s.position))
+	out.sort()
+	return out
+
+
+## Squares tinted by show_marks / show_hint (tests).
+func marked_squares(hints: bool = false) -> Array[int]:
+	var out: Array[int] = []
+	for q in (_hints if hints else _marks):
+		if q.visible:
+			out.append(local_to_square(q.position))
+	out.sort()
+	return out
+
+
+func _process(delta: float) -> void:
+	# The stars spin and bob.
+	_star_time += delta
+	for i in _stars.size():
+		var star := _stars[i]
+		if star.visible:
+			star.rotation.y = _star_time * 0.9 + i * 0.7
+			star.position.y = 0.45 + sin(_star_time * 2.4 + i) * 0.06
+
+
+func _fill_quads(pool: Array[MeshInstance3D], squares: PackedInt32Array, material: Material, y: float) -> void:
+	while pool.size() < squares.size():
+		var quad := PlaneMesh.new()
+		quad.size = Vector2(0.98, 0.98)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = material
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position.y = y
+		add_child(mi)
+		pool.append(mi)
+	for i in pool.size():
+		pool[i].visible = i < squares.size()
+		if i < squares.size():
+			var pos := square_to_local(squares[i])
+			pool[i].position = Vector3(pos.x, y, pos.z)
+
+
+# A five-pointed star, upright, a little thick.
+static var _star_cache: Mesh
+static func _star_mesh() -> Mesh:
+	if _star_cache != null:
+		return _star_cache
+	var outer := 0.27
+	var inner := 0.12
+	var depth := 0.07
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim: Array[Vector2] = []
+	for i in 10:
+		var a := PI * 0.5 + i * PI / 5.0
+		var r := outer if i % 2 == 0 else inner
+		rim.append(Vector2(cos(a), sin(a)) * r)
+	for side in [1.0, -1.0]:
+		var normal := Vector3(0, 0, side)
+		for i in 10:
+			var a := rim[i]
+			var b := rim[(i + 1) % 10]
+			st.set_normal(normal)
+			st.add_vertex(Vector3(0, 0, side * depth))
+			if side > 0.0:
+				st.add_vertex(Vector3(b.x, b.y, 0))
+				st.add_vertex(Vector3(a.x, a.y, 0))
+			else:
+				st.add_vertex(Vector3(a.x, a.y, 0))
+				st.add_vertex(Vector3(b.x, b.y, 0))
+	st.generate_normals()
+	_star_cache = st.commit()
+	return _star_cache
 
 
 ## What is currently highlighted, for tests: {"selected", "check", "last_from",
@@ -328,6 +455,12 @@ func _build_highlights() -> void:
 	ring.ring_segments = 6
 	_ring_mesh = ring
 	_move_material = _highlight_material(COLOR_MOVE, 0.75, 1.1)
+	_mark_material = _highlight_material(COLOR_MARK, 0.45, 0.7)
+	_hint_material = _highlight_material(COLOR_HINT, 0.55, 1.2)
+	_star_material = _highlight_material(COLOR_STAR, 1.0, 2.2)
+	_star_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	_star_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_star_glow_material = _highlight_material(COLOR_STAR, 0.38, 0.9)
 
 
 func _make_quad(mesh: Mesh, color: Color, alpha: float, glow: float, y: float) -> MeshInstance3D:

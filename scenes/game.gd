@@ -1,9 +1,12 @@
+class_name ChessGame
 extends Node3D
 ## The game scene: owns the GameState (rules) and keeps the 3D presentation
 ## and the HUD in sync with it. Everything visual is built in code so the
 ## scene file stays trivial.
 
 signal move_played(move: int)
+## A move has finished animating and the turn has been handed over.
+signal move_finished(move: int)
 
 const MAIN_MENU_SCENE := "res://ui/main_menu.tscn"
 
@@ -13,6 +16,10 @@ var camera_rig: CameraRig
 var hud: Hud
 var piece_set: PieceSet
 var sfx: Sfx
+## Set when the scene runs a tutorial lesson (GameSettings.tutorial_lesson).
+var tutorial: TutorialController
+## Moves finished so far (the tutorial waits on it).
+var finished_moves := 0
 
 var _pieces := {}  # square (0x88) -> Piece3D
 var _selected := -1
@@ -54,13 +61,21 @@ func _ready() -> void:
 	hud.camera_pitch_changed.connect(_on_camera_pitch_changed)
 	hud.camera_pitch_committed.connect(GameSettings.save)
 	hud.set_camera_pitch(GameSettings.camera_pitch)
+	if GameSettings.tutorial_lesson >= 0:
+		hud.set_panel_visible(false)
+		tutorial = TutorialController.new()
+		tutorial.name = "Tutorial"
+		add_child(tutorial)
 	UiStyle.set_sword_cursor(true)
 	hud.set_menu_available(ResourceLoader.exists(MAIN_MENU_SCENE))
 	_ai.move_ready.connect(_on_ai_move_ready)
 
 	piece_set = GameSettings.make_piece_set()
 	board_view.apply_preset(GameSettings.material_preset)
-	new_game()
+	if tutorial != null:
+		tutorial.start(self, GameSettings.tutorial_lesson)
+	else:
+		new_game()
 
 
 # ------------------------------------------------------------------ input ---
@@ -75,7 +90,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).keycode:
 			KEY_U, KEY_BACKSPACE:
-				undo_move()
+				if tutorial == null:
+					undo_move()
 			KEY_F:
 				camera_rig.flip()
 			KEY_ESCAPE:
@@ -108,7 +124,11 @@ func _on_camera_pitch_changed(degrees: float) -> void:
 ## Handles a click on a square (-1 = off the board): select a piece, or move
 ## the selected piece there.
 func click_square(square: int) -> void:
-	if _busy or state.is_game_over() or not _is_human_turn() or hud.is_asking_promotion():
+	if _busy or hud.is_asking_promotion():
+		return
+	if tutorial != null and tutorial.consume_click(square):
+		return
+	if state.is_game_over() or not _is_human_turn():
 		return
 	if square == -1:
 		_select(-1)
@@ -120,7 +140,7 @@ func click_square(square: int) -> void:
 			return
 		var m := state.find_move(_selected, square)
 		if m != Move.NONE:
-			play_move(m)
+			_play_human_move(m)
 			return
 	var p := state.board.piece_at(square)
 	if p != Piece.NONE and Piece.color_of(p) == state.side_to_move() and square != _selected:
@@ -136,10 +156,20 @@ func _on_promotion_chosen(type: int) -> void:
 	if type == 0 or from == -1:
 		_select(-1)
 		return
-	play_move(state.find_move(from, to, type))
+	_play_human_move(state.find_move(from, to, type))
+
+
+# A move chosen by the player: the tutorial may refuse it.
+func _play_human_move(m: int) -> void:
+	if tutorial != null and not tutorial.allow_move(m):
+		_select(-1)
+		return
+	play_move(m)
 
 
 func _is_human_turn() -> bool:
+	if tutorial != null:
+		return tutorial.is_student_turn()
 	if GameSettings.mode == GameSettings.Mode.VS_AI:
 		return state.side_to_move() == GameSettings.human_color
 	return true
@@ -199,10 +229,14 @@ func _run_move(m: int, mover: int) -> void:
 
 
 func _after_move() -> void:
+	finished_moves += 1
 	var animate := GameSettings.animations
 	var king: Piece3D = null
 	if state.is_check():
 		king = _pieces.get(state.board.king_square[Piece.color_index(state.side_to_move())])
+	if tutorial != null:
+		_after_tutorial_move(king, animate)
+		return
 	if state.is_game_over():
 		if state.status == GameState.Status.CHECKMATE and king != null and animate:
 			_play_checkmate(king)
@@ -217,6 +251,25 @@ func _after_move() -> void:
 		sfx.play(Sfx.Sound.CHECK)
 	_point_camera_at_turn(true)
 	_start_ai_if_needed()
+	move_finished.emit(state.last_move())
+
+
+# In a lesson: the check and mate effects, without the cinematic or the
+# result dialog; the tutorial decides what comes next.
+func _after_tutorial_move(king: Piece3D, animate: bool) -> void:
+	if state.status == GameState.Status.CHECKMATE:
+		sfx.play(Sfx.Sound.CHECKMATE)
+		if king != null and animate:
+			var from: Vector3 = Board3D.square_to_local(Move.to_sq(state.last_move()))
+			king.topple(king.position - from)
+			camera_rig.shake(0.06)
+	elif state.is_check():
+		sfx.play(Sfx.Sound.CHECK)
+		if king != null and animate:
+			king.shudder()
+	var m := state.last_move()
+	tutorial.on_move_finished(m)
+	move_finished.emit(m)
 
 
 # Moves the piece nodes for a move already played on the state. Returns how
@@ -344,7 +397,7 @@ func _stop_cinematic() -> void:
 ## Takes back the last move (in a game against the computer: your last move
 ## and the computer's reply).
 func undo_move() -> void:
-	if _busy or state.ply_count() == 0:
+	if _busy or state.ply_count() == 0 or tutorial != null:
 		return
 	_cancel_ai()
 	var plies := 1
@@ -376,11 +429,13 @@ func _reset_view(intro: bool = false) -> void:
 	_rebuild_pieces(intro and GameSettings.animations)
 	_refresh_view()
 	_point_camera_at_turn(false)
-	if state.is_game_over():
+	if state.is_game_over() and tutorial == null:
 		hud.show_game_over(state)
 
 
 func _point_camera_at_turn(after_move: bool) -> void:
+	if tutorial != null:
+		return  # the lesson picks the side
 	if GameSettings.mode == GameSettings.Mode.VS_AI:
 		if not after_move:
 			camera_rig.face_side(GameSettings.human_color)
@@ -394,6 +449,10 @@ func _on_auto_rotate_toggled(enabled: bool) -> void:
 	GameSettings.auto_rotate_camera = enabled
 	if enabled:
 		camera_rig.face_side(state.side_to_move())
+
+
+func go_to_menu() -> void:
+	_go_to_menu()
 
 
 func _go_to_menu() -> void:
@@ -412,10 +471,22 @@ func is_ai_thinking() -> bool:
 
 # Starts the engine (on its own thread) when it is the computer's turn.
 func _start_ai_if_needed() -> void:
+	if tutorial != null:
+		return  # the lesson starts the engine itself (start_ai)
 	if GameSettings.mode != GameSettings.Mode.VS_AI or state.is_game_over() or _is_human_turn():
 		return
 	_ai.think(state, GameSettings.ai_level)
 	hud.set_thinking(true, state)
+
+
+## Lets the engine search a move for the side to move (tutorial endgames).
+func start_ai(level: int) -> void:
+	if not state.is_game_over():
+		_ai.think(state, level)
+
+
+func cancel_ai() -> void:
+	_cancel_ai()
 
 
 func _cancel_ai() -> void:
@@ -475,6 +546,60 @@ func _refresh_view() -> void:
 		board_view.show_check(-1)
 	hud.set_auto_rotate(GameSettings.auto_rotate_camera, GameSettings.mode == GameSettings.Mode.HOTSEAT)
 	hud.refresh(state)
+
+
+## True while a move is animating.
+func is_busy() -> bool:
+	return _busy
+
+
+## Sets up a position without the intro animation (tutorial steps). Keeps
+## the pieces on screen when the position is already the one shown.
+func load_position(fen: String, practice: bool = false) -> void:
+	_cancel_ai()
+	var probe := Board.new()
+	var same := probe.load_fen(fen, practice) and probe.to_fen() == state.to_fen() \
+			and state.ply_count() == 0 and state.practice == practice \
+			and _pieces.size() == _count_pieces()
+	if same:
+		_stop_cinematic()
+		_busy = false
+		_select(-1)
+		_refresh_view()
+		return
+	state.reset(fen, practice)
+	_reset_view(false)
+
+
+## Practice positions: gives the move to `color` without touching the board.
+func hand_turn_to(color: int) -> void:
+	if state.side_to_move() == color:
+		return
+	var parts := state.to_fen().split(" ")
+	parts[1] = "w" if color == Piece.WHITE else "b"
+	parts[3] = "-"
+	var last := state.last_move()
+	state.reset(" ".join(parts), state.practice)
+	_select(-1)
+	_refresh_view()
+	if last != Move.NONE:
+		board_view.show_last_move(Move.from_sq(last), Move.to_sq(last))
+
+
+## Shows the moves of the piece on `square` (dots and rings), as if selected
+## but without lifting it.
+func show_moves_of(square: int) -> void:
+	board_view.show_selection(square)
+	board_view.show_targets(state.legal_moves_from(square))
+
+
+func _count_pieces() -> int:
+	var n := 0
+	for rank in 8:
+		for file in 8:
+			if state.board.piece_at(rank * 16 + file) != Piece.NONE:
+				n += 1
+	return n
 
 
 ## Number of piece nodes on the board (for tests).

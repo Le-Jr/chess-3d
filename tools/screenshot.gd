@@ -12,6 +12,9 @@ extends SceneTree
 ##   fen=...              position to start from (use _ for spaces)
 ##   frames=40            frames to wait before capturing
 ##   view=yaw,pitch,dist  camera view (scene needs a camera_rig)
+##   lesson=3             open the game scene on tutorial lesson 3 (Lessons.flat())
+##   step=2               ...at step 2 (0-based)
+##   lessons=1            main menu: show the list of lessons
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -27,6 +30,8 @@ func _initialize() -> void:
 	if options.has("preset"):
 		GameSettings.material_preset = int(options["preset"])
 
+	if options.has("lesson"):
+		GameSettings.tutorial_lesson = int(options["lesson"])
 	var packed: PackedScene = load(args[0])
 	if packed == null:
 		push_error("cannot load scene " + args[0])
@@ -43,6 +48,10 @@ func _initialize() -> void:
 	if options.has("call") and scene.has_method(options["call"]):
 		scene.call(options["call"])
 
+	if options.has("step") and scene.get("tutorial") != null:
+		scene.tutorial.enter_step(int(options["step"]))
+	if options.has("lessons") and scene.has_method("show_lessons"):
+		scene.call("show_lessons", true)
 	if options.has("select") and scene.has_method("debug_select"):
 		scene.call("debug_select", options["select"])
 	if options.has("view") and "camera_rig" in scene:
